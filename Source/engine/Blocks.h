@@ -90,6 +90,34 @@ struct Lfo
     void seed (uint32_t s, float ph) { rng.s = s; phase = ph; }
 };
 
+// Level match (0.4.x): keeps an effect about as loud as what went in. Two slow mean-square
+// followers (in and out); the gain is their ratio, eased, held when you stop playing, and
+// kept within -18 dB and +6 dB. Drive, Fuzz, Cassette and the like used to add 2 to 7 dB
+// each at their default settings, so the default patch came in 12 dB over the dry sound.
+struct LevelMatch
+{
+    float inMs = 0.0f, outMs = 0.0f, gain = 1.0f, k = 0.0f, ease = 0.0f;
+    void prepare (float fs)
+    {
+        k = 1.0f - std::exp (-1.0f / (0.35f * fs));
+        ease = 1.0f - std::exp (-1.0f / (0.08f * fs));
+        reset();
+    }
+    void reset() { inMs = outMs = 0.0f; gain = 1.0f; }
+    // in, out: what went in and what the effect made (both sides together). Returns the gain.
+    float next (float inSq, float outSq)
+    {
+        inMs += k * (inSq - inMs);
+        outMs += k * (outSq - outMs);
+        if (inMs > 1.0e-7f && outMs > 1.0e-9f)   // about -70 dB: hold through silence and tails
+        {
+            const float want = std::min (2.0f, std::max (0.125f, std::sqrt (inMs / outMs)));
+            gain += ease * (want - gain);
+        }
+        return gain;
+    }
+};
+
 struct Envelope
 {
     float env = 0.0f, att = 0.0f, rel = 0.0f;

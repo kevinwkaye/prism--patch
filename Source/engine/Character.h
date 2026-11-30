@@ -32,12 +32,13 @@ public:
         aS.setTime (0.02f, fs);
         swellGain = 1.0f;
         lockout = 0;
+        level.prepare (fs);
     }
 
     void reset()
     {
         for (auto& c : ch) { c.sat.reset(); c.fz.reset(); c.fz2.reset(); c.svf.reset(); c.post.reset(); c.tiltIn.reset(); c.tiltOut.reset(); c.dc.reset(); }
-        comp.reset(); howlEnv.reset(); swFast.reset(); swSlow.reset();
+        comp.reset(); howlEnv.reset(); swFast.reset(); swSlow.reset(); level.reset();
         swellGain = 1.0f;
     }
 
@@ -132,6 +133,12 @@ public:
             }
         }
 
+        // level matched (0.4.x), except Swell, whose job is the level
+        if (e != Swell)
+        {
+            const float g = level.next (0.5f * (in.l * in.l + in.r * in.r), 0.5f * (y[0] * y[0] + y[1] * y[1]));
+            y[0] *= g; y[1] *= g;
+        }
         // into the next module: blend from dry while an effect swap is under way
         return { lerpf (in.l, y[0] * vol, fade), lerpf (in.r, y[1] * vol, fade) };
     }
@@ -152,6 +159,7 @@ private:
     Envelope comp, howlEnv, swFast, swSlow;
     Smoother kS, aS;
     SwapFade swap;
+    LevelMatch level;
     float swellGain = 1.0f;
     int lockout = 0;
 };

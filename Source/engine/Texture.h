@@ -28,6 +28,7 @@ public:
         }
         comp.set (0.002f, 0.09f, fs);
         aS.setTime (0.02f, fs);
+        level.prepare (fs);
         dropGain = 1.0f; dropTimer = 0;
         brokenTimer = (int) fs; brokenRamp = 0.0f; brokenDepth = 0.0f; brokenPhase = 0.0f;
         glitchLeft = 0; glitchLen = 0; packetTimer = 0; packetGain = 1.0f; crackle = 0.0f;
@@ -39,6 +40,7 @@ public:
     {
         for (auto& k : ch) { k.d.clear(); k.svf.reset(); k.svf2.reset(); k.sat.reset(); k.lp.reset(); k.dc.reset(); k.hiss.reset(); }
         comp.reset();
+        level.reset();
         glitchLeft = 0;
     }
 
@@ -228,6 +230,13 @@ public:
                 break;
             }
         }
+        // level matched (0.4.x): Squash and Cassette came out 2 and 5 dB louder than they went
+        // in. Filter, Broken and Interference change the level on purpose, so they're left be.
+        if (e == Squash || e == Cassette)
+        {
+            const float g = level.next (0.5f * (in.l * in.l + in.r * in.r), 0.5f * (y[0] * y[0] + y[1] * y[1]));
+            y[0] *= g; y[1] *= g;
+        }
         return { lerpf (in.l, y[0] * vol, fade), lerpf (in.r, y[1] * vol, fade) };
     }
 
@@ -245,6 +254,7 @@ private:
     float fs = 48000.0f;
     Chan ch[2];
     Envelope comp;
+    LevelMatch level;
     Smoother aS;
     SwapFade swap;
     Rng rng;

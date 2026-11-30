@@ -87,7 +87,12 @@ public:
                 case Vibrato:
                 {
                     // Drift morphs the sine to a random tape warble and widens the stereo image
-                    const float ph = k.lfo.next (hz, fs, drift);
+                    // 0.4.x: both sides move together, and Drift brings in the right side's own
+                    // LFO (a quarter cycle on) as it widens. Before, the sides were always a
+                    // quarter cycle apart, which summed to mono is a chorus that cancels, not vibrato
+                    const float own = k.lfo.next (hz, fs, drift);
+                    if (c == 0) vibPh = own;
+                    const float ph = c == 0 ? own : lerpf (vibPh, own, clampf (drift, 0.0f, 1.0f));
                     const float spread = (c == 0 ? 1.0f : 1.0f - drift * 0.6f);
                     const float depth = amt * (0.0008f + 0.004f / (1.0f + hz)) * fs;
                     y[c] = k.d.tap (0.006f * fs + depth * ph * spread + depth);
@@ -164,6 +169,7 @@ private:
     FrameSmoother pitchS;
     SwapFade swap;
     Rng rng;
+    float vibPh = 0.0f;   // the left side's vibrato LFO, for the right to follow
     float blip = 0.0f, blipTarget = 0.0f;
     int blipTimer = 0;
     float tremShape = 0.0f, tremDepth = 0.0f;
